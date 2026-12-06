@@ -68,13 +68,14 @@ class Duet {
     if (storm < 0 && this.gone < 0 && this.rel > 0.9 && s === 0) { this.storm = n; return this.step(n, t); }
     if (n !== this.droneAt && n > 0 && n % 12 === 0) { this.bank.release(this.drone, t, 0.5); this.droneAt = n; this.drone = this.bank.play('cello', 38, 0.5, t, this.mid, true); }
     if (storm >= STORM) return this.sever(n, t);
-    if (this.gone >= 0 && n >= this.back) { do this.cast = (this.cast + 1) % CAST.length; while (this.who.includes(this.cast)); this.who[this.gone] = this.cast; this.gone = -1; this.move++; this.m0 = n; return; } // the newcomer starts on the next step, with the new movement's gestures
+    let fresh = -1;
+    if (this.gone >= 0 && n >= this.back) { fresh = this.gone; do this.cast = (this.cast + 1) % CAST.length; while (this.who.includes(this.cast)); this.who[this.gone] = this.cast; this.gone = -1; this.move++; this.m0 = n; } // the newcomer itself starts on the next step, with the new movement's gestures
     if (storm >= 0) { const k = storm / STORM, l = ladder(bar, [69, 84]); // the storm: low strings on every step, horns, violins climbing
       this.note('cello', 36 + root % 12 + (root < 2 ? 12 : 0) - (storm % 2 ? 0 : 0), 0.5 + 0.5 * k, t, this.mid, 0.9);
       this.note('string_ensemble_1', l[Math.min(l.length - 1, storm >> 2) % l.length], 0.3 + 0.6 * k, t, this.mid, 0.9);
       if (storm % 4 === 0) for (const m of ladder(bar, [50, 62]).slice(0, 3)) this.note('french_horn', m, 0.4 + 0.5 * k, t, this.mid, 3.8); }
     this.who.forEach((c, i) => {
-      if (i === this.gone) return;
+      if (i === this.gone || i === fresh) return;
       const w = CAST[c], v = this.P[i], lad = ladder(bar, w.range), m = lad[Math.min(lad.length - 1, Math.floor(v.h * lad.length))];
       if (!(v.e > 0.25) || (s % 2 && this.last[i] === m)) return;
       this.last[i] = m;
@@ -90,7 +91,7 @@ class Duet {
       } else if (storm < 0 && this.gone < 0 && this.pulses.some(x => x.f !== i && !x.k && n - x.n === TRAVEL)) this.rel = clamp01(this.rel + 0.025); // answered as it arrived
     });
     // a gesture nobody met (the other side had this step and the one before to send theirs) arrives on the far side as a quiet echo
-    if (storm < 0 && this.gone < 0) for (const q of this.pulses) if (q.n === n - 1 && !q.k) { const w = CAST[q.c], far = this.side[1 - q.f], ta = t + (TRAVEL - 1) * STEP_S;
+    if (this.gone < 0) for (const q of this.pulses) if (q.n === n - 1 && !q.k && (storm < 0 || q.n < this.storm)) { const w = CAST[q.c], far = this.side[1 - q.f], ta = t + (TRAVEL - 1) * STEP_S;
       if (w.sustain) this.note(w.inst, q.m, q.v * 0.3, ta, far, 1.2); else this.bank.play(w.inst, q.m, q.v * 0.3, ta, far, false); }
     if (storm >= 0) return;
     for (const k of this.knots) if (s === k.s && n > k.at + 1) this.chord(k, 0.3 + 0.5 * k.life, t); // the room remembers
@@ -241,7 +242,8 @@ if (role === 'view') { // a silent screen: follows the sound page (same browser,
   let lastNow = performance.now();
   setInterval(() => {
     const now = performance.now(), dt = (now - lastNow) / 1000; lastNow = now; if (!duet) return;
-    const d = demo(duet.pos() + 0.5, duet.m0); // a step is scheduled about 0.3 of a step early; give it that step's gesture, not the one before phase = duet.storm >= 0 ? 'the storm' : duet.gone >= 0 ? 'cut: one leaves' : d.phase;
+    // a step is scheduled about 0.3 of a step early; give it that step's gesture, not the one before
+    const d = demo(duet.pos() + 0.5, duet.m0); phase = duet.storm >= 0 ? 'the storm' : duet.gone >= 0 ? 'cut: one leaves' : d.phase;
     const P = d.P.map((v, i) => {
       if (cams) { const c = cams[i].get(now); return c ? { h: c.h, hL: c.hL, hR: c.hR, e: c.e } : { h: 0.3, hL: 0.3, hR: 0.3, e: 0 }; }
       if (hand[i].on && now - hand[i].at > 8000) hand[i].on = false; // left alone for 8 s: the stand-in comes back
